@@ -1,31 +1,57 @@
 import json
 import os
+import re
 import sys
+import urllib.error
 import urllib.request
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/models?output_modalities=all"
 STATE_FILE = "models.json"
 
 
+def get_telegram_chats():
+    """TELEGRAM_CHAT_ID ve TELEGRAM_CHAT_IDS'ten alici listesi cikarir.
+
+    Virgul, noktali virgul veya boslukla ayrilmis birden fazla ID desteklenir.
+    Ayni ID birden fazla kez yazilirsa tek sefer gonderilir.
+    """
+    raw = ",".join([
+        os.environ.get("TELEGRAM_CHAT_ID", ""),
+        os.environ.get("TELEGRAM_CHAT_IDS", ""),
+    ])
+    chats = []
+    for part in re.split(r"[,;\s]+", raw):
+        part = part.strip()
+        if part and part not in chats:
+            chats.append(part)
+    return chats
+
+
 def send_notification(text):
     tg_token = os.environ.get("TELEGRAM_TOKEN", "").strip()
-    tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    tg_chats = get_telegram_chats()
     ntfy_topic = os.environ.get("NTFY_TOPIC", "").strip()
 
-    if tg_token and tg_chat:
+    if tg_token and tg_chats:
         url = f"https://api.telegram.org/bot{tg_token}/sendMessage"
-        payload = json.dumps({
-            "chat_id": tg_chat,
-            "text": text,
-            "disable_web_page_preview": True
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            url, data=payload, headers={"Content-Type": "application/json"}
-        )
-        try:
-            urllib.request.urlopen(req, timeout=15)
-        except Exception as e:
-            print(f"Telegram hatasi: {e}")
+        for tg_chat in tg_chats:
+            payload = json.dumps({
+                "chat_id": tg_chat,
+                "text": text,
+                "disable_web_page_preview": True
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                url, data=payload, headers={"Content-Type": "application/json"}
+            )
+            try:
+                urllib.request.urlopen(req, timeout=15)
+                print(f"Telegram gonderildi: {tg_chat}")
+            except urllib.error.HTTPError as e:
+                # Ornek: sohbet baslatilmamis (403) veya hatali ID (400)
+                body = e.read().decode("utf-8", "replace")
+                print(f"Telegram hatasi ({tg_chat}): {e.code} {body}")
+            except Exception as e:
+                print(f"Telegram hatasi ({tg_chat}): {e}")
 
     if ntfy_topic:
         url = f"https://ntfy.sh/{ntfy_topic}"

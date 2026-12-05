@@ -10,10 +10,10 @@ STATE_FILE = "models.json"
 
 
 def get_telegram_chats():
-    """TELEGRAM_CHAT_ID ve TELEGRAM_CHAT_IDS'ten alici listesi cikarir.
+    """TELEGRAM_CHAT_ID ve TELEGRAM_CHAT_IDS'ten alıcı listesi çıkarır.
 
-    Virgul, noktali virgul veya boslukla ayrilmis birden fazla ID desteklenir.
-    Ayni ID birden fazla kez yazilirsa tek sefer gonderilir.
+    Virgül, noktalı virgül veya boşlukla ayrılmış birden fazla ID desteklenir.
+    Aynı ID birden fazla kez yazılırsa tek sefer gönderilir.
     """
     raw = ",".join([
         os.environ.get("TELEGRAM_CHAT_ID", ""),
@@ -49,9 +49,9 @@ def send_notification(text):
             except urllib.error.HTTPError as e:
                 # Ornek: sohbet baslatilmamis (403) veya hatali ID (400)
                 body = e.read().decode("utf-8", "replace")
-                print(f"Telegram hatasi ({tg_chat}): {e.code} {body}")
+                print(f"Telegram hatası ({tg_chat}): {e.code} {body}")
             except Exception as e:
-                print(f"Telegram hatasi ({tg_chat}): {e}")
+                print(f"Telegram hatası ({tg_chat}): {e}")
 
     if ntfy_topic:
         url = f"https://ntfy.sh/{ntfy_topic}"
@@ -63,7 +63,7 @@ def send_notification(text):
         try:
             urllib.request.urlopen(req, timeout=15)
         except Exception as e:
-            print(f"ntfy hatasi: {e}")
+            print(f"ntfy hatası: {e}")
 
 
 def is_stealth_model(m):
@@ -71,15 +71,15 @@ def is_stealth_model(m):
     name = (m.get("name") or "").lower()
     desc = (m.get("description") or "").lower()
 
-    # 1. Resmi stealth/ saglayicisi (ox-alpha, crouton-alpha, space-bunny-alpha vb.)
+    # 1. Resmi stealth/ sağlayıcısı (ox-alpha, crouton-alpha, space-bunny-alpha vb.)
     if m_id.startswith("stealth/"):
         return True
 
-    # 2. ID veya isimde dogrudan "stealth" geciyorsa
+    # 2. ID veya isimde doğrudan "stealth" geçiyorsa
     if "stealth" in m_id or "stealth" in name:
         return True
 
-    # 3. Aciklamada aktif stealth/gizli model oldugu yaziyorsa
+    # 3. Açıklamada aktif stealth/gizli model olduğu yazıyorsa
     if "is a stealth model" in desc or "is an anonymous" in desc:
         return True
 
@@ -87,11 +87,11 @@ def is_stealth_model(m):
 
 
 def main():
-    # Elle test: RADAR_TEST_MESSAGE doluysa model kontrolu yapmadan
-    # sadece bu mesaji tum alicilara gonderir.
+    # Elle test: RADAR_TEST_MESSAGE doluysa model kontrolü yapmadan
+    # sadece bu mesajı tüm alıcılara gönderir.
     test_message = os.environ.get("RADAR_TEST_MESSAGE", "").strip()
     if test_message:
-        send_notification(f"🧪 Radar test mesaji:\n{test_message}")
+        send_notification(f"🧪 Radar test mesajı:\n{test_message}")
         return
 
     req = urllib.request.Request(
@@ -102,22 +102,27 @@ def main():
         with urllib.request.urlopen(req, timeout=20) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except Exception as e:
-        print(f"API hatasi, bu tur atlaniyor: {e}")
+        print(f"API hatası, bu tur atlanıyor: {e}")
         sys.exit(0)
 
     models = data.get("data", [])
     if not models:
-        print("Bos model listesi, atlaniyor.")
+        print("Boş model listesi, atlanıyor.")
         sys.exit(0)
 
     is_first_run = not os.path.exists(STATE_FILE)
+    known_ids = set()
     if not is_first_run:
-        with open(STATE_FILE, "r", encoding="utf-8") as f:
-            loaded = json.load(f)
-            # Eski sozluk formatindan liste formatina sorunsuz gecis
+        try:
+            with open(STATE_FILE, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            # Eski sözlük formatından liste formatına sorunsuz geçiş
             known_ids = set(loaded.keys() if isinstance(loaded, dict) else loaded)
-    else:
-        known_ids = set()
+        except (json.JSONDecodeError, OSError) as e:
+            # Bozuk/okunamayan state tüm turu düşürmesin: sıfırla, bir kez
+            # karşılama mesajı at ve dosyayı yeniden yaz.
+            print(f"State okunamadı, sıfırlanıyor: {e}")
+            is_first_run = True
 
     # Sadece stealth modelleri filtrele
     current_stealth = [m for m in models if is_stealth_model(m)]

@@ -87,6 +87,13 @@ def is_stealth_model(m):
 
 
 def main():
+    # Elle test: RADAR_TEST_MESSAGE doluysa model kontrolu yapmadan
+    # sadece bu mesaji tum alicilara gonderir.
+    test_message = os.environ.get("RADAR_TEST_MESSAGE", "").strip()
+    if test_message:
+        send_notification(f"🧪 Radar test mesaji:\n{test_message}")
+        return
+
     req = urllib.request.Request(
         OPENROUTER_URL,
         headers={"User-Agent": "OpenRouter-Stealth-Radar/1.0"}

@@ -5,6 +5,11 @@ on:
     # 15 dakikalik araliklarla calisir (GitHub yogunluguna yakalanmamak icin ara dakikalarda)
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      test_message:
+        description: "Sadece test mesaji gonder (bos birakirsan normal kontrol yapilir)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -22,6 +27,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_CHAT_IDS: ${{ secrets.TELEGRAM_CHAT_IDS }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          RADAR_TEST_MESSAGE: ${{ inputs.test_message }}
         run: python3 check.py
 
       - name: Degisiklik varsa kaydet
